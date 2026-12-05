@@ -171,9 +171,9 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
 
     <div class="card" id="shaCard">
       <h2>私有車の距離</h2>
-      <p class="legend" style="margin:0 0 8px">私有車を使った距離は、画面一番上の「私有車の入力」ボタンから別のページで入力して「確定」します。確定した距離が、その日のkmに入ります。入らないときは、私有車ページの「勤務実績表を開く（この距離を持っていく）」ボタンから開いてください。</p>
+      <p class="legend" style="margin:0 0 8px">私有車を使った距離は、画面一番上の「私有車の入力」ボタンから別のページで入力します。入力した距離が、その日のkmに自動で入ります。入らないときは、私有車ページの「勤務実績表を開く（この距離を持っていく）」ボタンから開いてください。</p>
       <div class="btns">
-        <button class="btn sub" type="button" id="pullKm">確定した距離を取り込む</button>
+        <button class="btn sub" type="button" id="pullKm">私有車の距離を取り込む</button>
       </div>
       <div class="msg" id="kmMsg" role="status"></div>
     </div>
@@ -771,7 +771,7 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
     const msg = $("#kmMsg"); msg.className = "msg";
     let all = null; try { all = JSON.parse(localStorage.getItem(SYNC) || "null"); } catch (e) { /* 読めない */ }
     const m = all && all.months && all.months[ym()];
-    if (!m) { if (manual) msg.textContent = "この月の、確定した距離はまだありません。別のページで確定してください。"; return; }
+    if (!m) { if (manual) msg.textContent = "この月の距離はまだありません。私有車ページで入力してください。"; return; }
     state.kmSync = state.kmSync || {}; const done = state.kmSync[ym()] = state.kmSync[ym()] || {};
     const n = dim(), days = new Set(); let set = 0, cleared = 0;
     Object.keys(m).forEach(k => {

@@ -169,13 +169,13 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
 
     <div class="card" id="syncCard">
       <h2>勤務実績表のkmに送る</h2>
-      <p class="legend" style="margin:0 0 8px">日ごとの走行距離（車とバイクの合計）です。「確定」を押すと、勤務実績表を開いたときに、その日のkmに自動で入ります。</p>
+      <p class="legend" style="margin:0 0 8px">日ごとの走行距離（車とバイクの合計）です。入力すると自動で勤務実績表に送られ、開いたときにその日のkmに入ります。</p>
       <div id="dayKm"></div>
       <div class="btns" style="margin-top:12px">
-        <button class="btn" type="button" id="confirmKm">この距離で確定する</button>
+        <button class="btn" type="button" id="confirmKm">勤務実績表に送る</button>
         <a class="btn" id="carryLink" href="index.html" style="display:none">勤務実績表を開く（この距離を持っていく）</a>
       </div>
-      <p class="legend" id="carryNote" style="margin:8px 0 0; display:none">距離が勤務実績表に入らないときは、確定のあと、このボタンから勤務実績表を開いてください。距離を一緒に持っていくので、そのままkmに入ります。</p>
+      <p class="legend" id="carryNote" style="margin:8px 0 0; display:none">距離が勤務実績表に入らないときは、このボタンから勤務実績表を開いてください。距離を一緒に持っていくので、そのままkmに入ります。</p>
       <div class="msg" id="syncMsg" role="status"></div>
     </div>
   </section>
@@ -322,6 +322,21 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
     return out;
   }
 
+  /* 入力した距離を、全月分まとめて勤務実績表へ自動で送る（確定ボタンは不要） */
+  function syncKm() {
+    const months = {};
+    state.recs.forEach(r => {
+      const mk = r.date.slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(mk)) return;
+      months[mk] = months[mk] || {};
+      const d = distOf(r); if (isNaN(d)) return;
+      months[mk][dayOf(r)] = Math.round(((months[mk][dayOf(r)] || 0) + d) * 10) / 10;
+    });
+    try { localStorage.setItem(SYNC, JSON.stringify({ months, updated: Date.now() })); } catch (e) { /* 保存できない環境では「持っていく」リンクで渡す */ }
+    state.confirmed = {};
+    Object.keys(months).forEach(k => { state.confirmed[k] = JSON.stringify(months[k]); });
+  }
+
   /* ---------- 保存 ---------- */
   let saveTimer = 0;
   const setStatus = t => { $("#saveState").textContent = t; };
@@ -370,7 +385,7 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); setStatus("この端末に保存しました"); }
+      try { localStorage.setItem(KEY, JSON.stringify(state)); syncKm(); setStatus("この端末に保存しました"); }
       catch (e) { setStatus("自動保存できません。設定からデータを書き出してください"); }
     }, 250);
   }
@@ -467,20 +482,14 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
     $("#dayKm").innerHTML = ds.length
       ? `<table class="tbl"><thead><tr><th>日</th><th>走行距離(km)</th></tr></thead><tbody>${ds.map(d => `<tr><td>${state.m}月${d}日</td><td>${fmtKm(m[d])}</td></tr>`).join("")}</tbody></table>`
       : `<div class="legend">この月の距離はまだありません。</div>`;
-    const done = state.confirmed[ym()], cur = JSON.stringify(m), s = $("#syncMsg");
-    if (done === undefined) { s.className = "msg"; s.textContent = "まだ確定していません。"; }
-    else if (done === cur) { s.className = "msg ok"; s.textContent = "確定済みです。勤務実績表を開くと、kmに入ります。"; }
-    else { s.className = "msg err"; s.textContent = "確定したあとに変更があります。もう一度「この距離で確定する」を押してください。"; }
+    const s = $("#syncMsg");
+    if (ds.length) { s.className = "msg ok"; s.textContent = "入力した距離は勤務実績表に自動で送られます。勤務実績表を開くと、その日のkmに入ります。"; }
+    else { s.className = "msg"; s.textContent = ""; }
   }
   function confirmKm() {
-    const m = dayKm(); let all = {};
-    try { all = JSON.parse(localStorage.getItem(SYNC) || "{}") || {}; } catch (e) { all = {}; }
-    all.months = all.months || {}; all.months[ym()] = m; all.updated = Date.now();
-    try { localStorage.setItem(SYNC, JSON.stringify(all)); }
-    catch (e) { const s = $("#syncMsg"); s.className = "msg err"; s.textContent = "この環境では確定できません（保存が使えません）。"; return; }
-    state.confirmed[ym()] = JSON.stringify(m); save(); renderSync();
-    const n = Object.keys(m).length, s = $("#syncMsg"); s.className = "msg ok";
-    s.textContent = `${state.m}月の ${n} 日分を確定しました。勤務実績表を開くと、kmに入ります。`;
+    syncKm(); save(); renderSync();
+    const s = $("#syncMsg"); s.className = "msg ok";
+    s.textContent = "勤務実績表に送りました。勤務実績表を開くと、kmに入ります。";
   }
   function fillLists() {
     const uniq = k => [...new Set(state.recs.map(r => r[k]).filter(Boolean))];
@@ -673,6 +682,7 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
   function init() {
     $("#month").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join("");
     const had = load();
+    syncKm();
     inheritFromKinmu();
     $("#year").value = state.y; $("#month").value = state.m; fillSettings(); fillLists(); resetForm(); renderAll();
     if (had) setStatus("この端末に保存した内容を開きました");
