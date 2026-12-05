@@ -173,7 +173,9 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
       <div id="dayKm"></div>
       <div class="btns" style="margin-top:12px">
         <button class="btn" type="button" id="confirmKm">この距離で確定する</button>
+        <a class="btn" id="carryLink" href="index.html" style="display:none">勤務実績表を開く（この距離を持っていく）</a>
       </div>
+      <p class="legend" id="carryNote" style="margin:8px 0 0; display:none">距離が勤務実績表に入らないときは、確定のあと、このボタンから勤務実績表を開いてください。距離を一緒に持っていくので、そのままkmに入ります。</p>
       <div class="msg" id="syncMsg" role="status"></div>
     </div>
   </section>
@@ -457,6 +459,11 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
   }
   function renderSync() {
     const m = dayKm(), ds = Object.keys(m).map(Number).sort((a, b) => a - b);
+    const cl = $("#carryLink"), cn = $("#carryNote");
+    if (ds.length) {
+      cl.href = "index.html#km=" + btoa(JSON.stringify({ m: ym(), d: m }));
+      cl.style.display = ""; cn.style.display = "";
+    } else { cl.style.display = "none"; cn.style.display = "none"; }
     $("#dayKm").innerHTML = ds.length
       ? `<table class="tbl"><thead><tr><th>日</th><th>走行距離(km)</th></tr></thead><tbody>${ds.map(d => `<tr><td>${state.m}月${d}日</td><td>${fmtKm(m[d])}</td></tr>`).join("")}</tbody></table>`
       : `<div class="legend">この月の距離はまだありません。</div>`;
@@ -692,6 +699,7 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
       }
     });
     $("#confirmKm").addEventListener("click", confirmKm);
+    $("#carryLink").addEventListener("click", () => { confirmKm(); });
     $("#pvKind").addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; pvKind = b.dataset.k; pressSeg("#pvKind", "k", pvKind); drawPreview(); });
     $("#savePdf").addEventListener("click", makePdf);
     // 設定

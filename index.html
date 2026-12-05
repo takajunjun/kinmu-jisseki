@@ -171,7 +171,7 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
 
     <div class="card" id="shaCard">
       <h2>私有車の距離</h2>
-      <p class="legend" style="margin:0 0 8px">私有車を使った距離は、画面一番上の「私有車の入力」ボタンから別のページで入力して「確定」します。確定した距離が、その日のkmに入ります。</p>
+      <p class="legend" style="margin:0 0 8px">私有車を使った距離は、画面一番上の「私有車の入力」ボタンから別のページで入力して「確定」します。確定した距離が、その日のkmに入ります。入らないときは、私有車ページの「勤務実績表を開く（この距離を持っていく）」ボタンから開いてください。</p>
       <div class="btns">
         <button class="btn sub" type="button" id="pullKm">確定した距離を取り込む</button>
       </div>
@@ -790,6 +790,26 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
     } else if (manual) msg.textContent = "新しく入れる距離はありません（すべて取り込み済みです）。";
   }
 
+  /* ---------- リンクで持ってきた距離を受け取る（開くアプリが違っても反映する） ---------- */
+  function applyHashKm() {
+    if (!location.hash.startsWith("#km=")) return false;
+    let o = null;
+    try { o = JSON.parse(atob(location.hash.slice(4))); } catch (e) { /* 読めない */ }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* そのまま */ }
+    if (!o || typeof o.m !== "string" || !o.d || typeof o.d !== "object") return false;
+    const mm = o.m.match(/^(\d{4})-(\d{2})$/); if (!mm) return false;
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(SYNC) || "{}") || {}; } catch (e) { all = {}; }
+    all.months = all.months || {}; all.months[o.m] = o.d; all.updated = Date.now();
+    try { localStorage.setItem(SYNC, JSON.stringify(all)); } catch (e) { /* 保存できない環境でも切り替えと取り込みは試みる */ }
+    state.meta.y = +mm[1]; state.meta.m = +mm[2];
+    $("#year").value = state.meta.y; $("#month").value = state.meta.m;
+    buildDays(); refreshTotals();
+    if (state.kmSync) delete state.kmSync[o.m];
+    pullKm(true);
+    return true;
+  }
+
   function init() {
     // 月セレクト
     $("#month").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join("");
@@ -803,7 +823,8 @@ textarea { width: 100%; min-height: 8rem; padding: 10px 12px; border: 2px solid 
     $("#offX").value = state.off.x; $("#offY").value = state.off.y;
     if (!state.hist.work.includes("有給")) state.hist.work.push("有給");
     fillDatalists(); buildDays(); refreshTotals();
-    pullKm(false);
+    if (!applyHashKm()) pullKm(false);
+    window.addEventListener("hashchange", () => applyHashKm());
     $("#pullKm").addEventListener("click", () => pullKm(true));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) pullKm(false); });
     window.addEventListener("storage", ev => { if (ev.key === SYNC) pullKm(false); });
